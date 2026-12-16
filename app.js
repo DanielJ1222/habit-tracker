@@ -6,7 +6,7 @@
    ========================================================= */
 
 const STORE_KEY = 'habits.v1';
-const APP_VERSION = '1.0.2';
+const APP_VERSION = '1.0.3';
 const FORMED_AT = 14;          // consecutive days that make a habit "formed"
 const CATCHUP_DAYS = 7;        // how far back the catch-up screen looks
 const WEEK = [1, 2, 3, 4, 5, 6, 0]; // display order: Mon..Sun
@@ -78,6 +78,7 @@ function normalizeHabit(h, i) {
   return {
     id: h.id || uid(),
     name: String(h.name || 'Untitled habit').slice(0, 120),
+    note: String(h.note || '').trim().slice(0, 300),
     time: /^\d{2}:\d{2}$/.test(h.time || '') ? h.time : '',
     schedules,
     createdAt,
@@ -315,6 +316,7 @@ function habitRow(h, k) {
       <button class="h-main" data-act="detail" data-h="${h.id}">
         ${h.time ? `<div class="h-time">${fmtTime(h.time)}</div>` : ''}
         <div class="h-name">${esc(h.name)}</div>
+        ${h.note ? `<div class="h-note">${esc(h.note)}</div>` : ''}
         <div class="h-meta">${meta.join('')}</div>
       </button>
       <div class="marks">${mark('yes', 'Done')}${mark('no', 'Missed')}${mark('skip', 'Skip')}</div>
@@ -660,7 +662,8 @@ function viewHabits() {
   const row = (h) => `
     <button class="mrow" data-act="form" data-h="${h.id}">
       <div class="m-main"><div class="m-name">${esc(h.name)}</div>
-      <div class="m-sub">${describeSchedule(scheduleOn(h, todayKey()))}${h.time ? ' · ' + fmtTime(h.time) : ''}</div></div>
+      <div class="m-sub">${describeSchedule(scheduleOn(h, todayKey()))}${h.time ? ' · ' + fmtTime(h.time) : ''}</div>
+      ${h.note ? `<div class="h-note">${esc(h.note)}</div>` : ''}</div>
       ${ICON.chev}
     </button>`;
   return `
@@ -777,6 +780,8 @@ function sheetForm(o) {
       <div class="list">
         <label class="field"><span class="f-lbl">Name</span>
           <input type="text" name="hname" value="${esc(name)}" placeholder="e.g. Read 10 minutes" maxlength="120" enterkeyhint="done"></label>
+        <label class="field"><span class="f-lbl">Note (optional)</span>
+          <textarea name="hnote" class="note-input" rows="2" maxlength="300" placeholder="e.g. Only if not with people">${esc(h ? h.note : '')}</textarea></label>
       </div>
 
       <div class="section-title">Time</div>
@@ -837,11 +842,12 @@ function saveHabit() {
     sched = normalizeSchedule({ type, every, anchor: f.anchor.value || today }, today);
   } else sched = { from: today, type: 'daily' };
   const time = f.hasTime.checked && f.time.value ? f.time.value : '';
+  const note = f.hnote.value.trim().slice(0, 300);
 
   const id = ui.overlay.id;
   if (id) {
     const h = state.habits.find((x) => x.id === id);
-    h.name = name; h.time = time;
+    h.name = name; h.time = time; h.note = note;
     const cur = scheduleOn(h, today);
     const same = JSON.stringify({ ...cur, from: 0 }) === JSON.stringify({ ...sched, from: 0 });
     if (!same) {
@@ -853,7 +859,7 @@ function saveHabit() {
     toast('Saved');
   } else {
     const order = state.habits.reduce((m, h) => Math.max(m, h.order + 1), 0);
-    state.habits.push(normalizeHabit({ name, time, schedules: [sched], createdAt: today, order }, order));
+    state.habits.push(normalizeHabit({ name, note, time, schedules: [sched], createdAt: today, order }, order));
     if (ui.overlay.ideaId) state.ideas = state.ideas.filter((i) => i.id !== ui.overlay.ideaId);
     toast('Habit added');
   }
@@ -898,6 +904,7 @@ function sheetDetail(o) {
       <div class="s-title">${esc(h.name)}</div>
       <button class="right" data-act="form" data-h="${h.id}">Edit</button>
     </div>
+    ${h.note ? `<div class="card pad detail-note">${esc(h.note)}</div>` : ''}
     <p class="muted small" style="margin:0 4px 12px">${describeSchedule(scheduleOn(h, today))}${h.time ? ' · ' + fmtTime(h.time) : ''}${isMastered(h) ? ' · Mastered' : ''}
       ${cur >= FORMED_AT ? ' <span class="badge">Habit formed</span>' : ` · ${FORMED_AT - cur} more day${FORMED_AT - cur === 1 ? '' : 's'} to form`}</p>
     <div class="tiles">
@@ -1004,7 +1011,7 @@ function importText(text) {
     const item = typeof raw === 'string' ? { name: raw } : raw;
     if (!item || !item.name) continue;
     if (state.habits.some((h) => h.name.toLowerCase() === String(item.name).toLowerCase())) continue;
-    state.habits.push(normalizeHabit({ name: item.name, time: item.time, schedule: item.schedule, createdAt: today, order }, order));
+    state.habits.push(normalizeHabit({ name: item.name, note: item.note, time: item.time, schedule: item.schedule, createdAt: today, order }, order));
     order++; added++;
   }
   save();

@@ -1,6 +1,6 @@
 // Offline support. Network first (so updates show up right away), cache as a fallback offline.
 // Bump VERSION when shipping changes.
-const VERSION = 'habits-v1.0.2';
+const VERSION = 'habits-v1.0.3';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest',
   'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
