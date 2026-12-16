@@ -6,7 +6,7 @@
    ========================================================= */
 
 const STORE_KEY = 'habits.v1';
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.0.2';
 const FORMED_AT = 14;          // consecutive days that make a habit "formed"
 const CATCHUP_DAYS = 7;        // how far back the catch-up screen looks
 const WEEK = [1, 2, 3, 4, 5, 6, 0]; // display order: Mon..Sun
@@ -1193,5 +1193,14 @@ render();
 
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW registration failed', e));
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  // When a new version takes over, reload once so it shows immediately.
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloaded || ui.overlay) return;
+    reloaded = true; location.reload();
+  });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch((e) => console.warn('SW registration failed', e));
 }
