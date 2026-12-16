@@ -6,7 +6,7 @@
    ========================================================= */
 
 const STORE_KEY = 'habits.v1';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 const FORMED_AT = 14;          // consecutive days that make a habit "formed"
 const CATCHUP_DAYS = 7;        // how far back the catch-up screen looks
 const WEEK = [1, 2, 3, 4, 5, 6, 0]; // display order: Mon..Sun
@@ -709,8 +709,11 @@ function viewSettings() {
 
     <div class="section-title">Goal</div>
     <div class="list">
-      <div class="srow"><div><div class="s-lbl">I will make it to…</div><div class="s-sub">${g && g.date ? `${Math.max(0, diffDays(todayKey(), g.date))} days left` : 'No goal set'}</div></div>
-        <input type="date" data-change="goalDate" value="${g && g.date ? g.date : ''}" min="${todayKey()}" aria-label="Goal date"></div>
+      <button class="mrow" data-act="goalEdit">
+        <div class="m-main"><div class="m-name">I will make it to…</div>
+        <div class="m-sub">${g && g.date ? `${shortDate(g.date)} · ${Math.max(0, diffDays(todayKey(), g.date))} days left` : 'No goal set'}</div></div>
+        ${ICON.chev}
+      </button>
       ${g ? `<button class="actbtn danger" data-act="goalClear">Remove goal</button>` : ''}
     </div>
 
@@ -742,7 +745,7 @@ function renderOverlay() {
   else if (o.type === 'detail') html = sheetDetail(o);
   else if (o.type === 'catchup') html = sheetCatchup(o);
   else if (o.type === 'import') html = sheetImport();
-  else if (o.type === 'goal') html = sheetGoal();
+  else if (o.type === 'goal') html = sheetGoal(o);
   const opening = $overlay.hidden;
   $overlay.innerHTML = `<div class="sheet${opening ? ' anim' : ''}" role="dialog" aria-modal="true">${html}</div>`;
   $overlay.hidden = false;
@@ -753,7 +756,9 @@ function renderOverlay() {
   if (o.type === 'form') bindForm();
 }
 
-$overlay.addEventListener('click', (e) => { if (e.target === $overlay) closeOverlay(); });
+$overlay.addEventListener('click', (e) => {
+  if (e.target === $overlay && ui.overlay && (ui.overlay.type === 'detail' || ui.overlay.type === 'catchup')) closeOverlay();
+});
 
 /* ---- Habit form ---- */
 
@@ -943,14 +948,24 @@ function sheetCatchup(o) {
 
 /* ---- Goal ---- */
 
-function sheetGoal() {
-  const g = state.goal;
-  const val = g && g.date && g.date >= todayKey() ? g.date : addDays(todayKey(), 14);
+function sheetGoal(o) {
+  const today = todayKey();
+  const left = diffDays(today, o.date);
+  const d = parseKey(o.date);
   return `
     <div class="sheet-head"><button data-act="close">Cancel</button><div class="s-title">Goal</div><button class="right" data-act="goalSave">Save</button></div>
-    <div class="list"><div class="field inline"><span>I will make it to</span><input type="date" id="goalInput" value="${val}" min="${addDays(todayKey(), 1)}"></div></div>
+    <div class="card goal-pick">
+      <div class="eyebrow">I will make it to</div>
+      <div class="gp-row">
+        <button class="gp-btn" data-act="goalStep" data-v="-1" aria-label="One day earlier" ${left <= 1 ? 'disabled' : ''}>−</button>
+        <div class="gp-date"><div class="gp-main">${DOW_NAME[d.getDay()].slice(0, 3)}, ${shortDate(o.date)}</div>
+          <div class="gp-sub">${left} day${left === 1 ? '' : 's'} from today</div></div>
+        <button class="gp-btn" data-act="goalStep" data-v="1" aria-label="One day later">+</button>
+      </div>
+      <div class="gp-chips">${[[7, '1 week'], [14, '2 weeks'], [30, '30 days'], [60, '60 days']].map(([n, l]) => `<button class="chip-btn${left === n ? ' on' : ''}" data-act="goalPreset" data-v="${n}">${l}</button>`).join('')}</div>
+    </div>
     <p class="note">Each morning, tap "Commit" on the Today screen to recommit to your goal.</p>
-    ${g ? `<div class="list" style="margin-top:14px"><button class="actbtn danger" data-act="goalClear">Remove goal</button></div>` : ''}`;
+    ${state.goal ? `<div class="list" style="margin-top:14px"><button class="actbtn danger" data-act="goalClear">Remove goal</button></div>` : ''}`;
 }
 
 /* ---- Import ---- */
@@ -1089,12 +1104,21 @@ const actions = {
     if (g.commits[k]) delete g.commits[k]; else g.commits[k] = true;
     save(); render();
   },
-  goalEdit() { openOverlay({ type: 'goal' }); },
+  goalEdit() {
+    const g = state.goal, t = todayKey();
+    openOverlay({ type: 'goal', date: g && g.date && g.date > t ? g.date : addDays(t, 14) });
+  },
+  goalStep(el) {
+    const o = ui.overlay, min = addDays(todayKey(), 1);
+    o.date = addDays(o.date, Number(el.dataset.v));
+    if (o.date < min) o.date = min;
+    renderOverlay();
+  },
+  goalPreset(el) { ui.overlay.date = addDays(todayKey(), Number(el.dataset.v)); renderOverlay(); },
   goalSave() {
-    const v = document.getElementById('goalInput').value;
-    if (!v || v <= todayKey()) { toast('Pick a date after today'); return; }
+    const v = ui.overlay.date;
     state.goal = { date: v, commits: (state.goal && state.goal.commits) || {} };
-    save(); closeOverlay();
+    save(); toast(`Goal set: ${shortDate(v)}`); closeOverlay();
   },
   goalClear() { if (!confirm('Remove your goal?')) return; state.goal = null; save(); if (ui.overlay) closeOverlay(); else render(); },
   catchup() { const days = catchupDays(); if (days.length) openOverlay({ type: 'catchup', days, i: 0 }); },
@@ -1124,11 +1148,6 @@ const actions = {
 
 const changes = {
   dayPick(el) { if (el.value) { ui.day = el.value > todayKey() ? todayKey() : el.value < earliestDay() ? earliestDay() : el.value; render(); } },
-  goalDate(el) {
-    if (!el.value) return;
-    if (el.value <= todayKey()) { toast('Pick a date after today'); render(); return; }
-    state.goal = { date: el.value, commits: (state.goal && state.goal.commits) || {} }; save(); render();
-  },
   importFile(el) {
     const f = el.files && el.files[0];
     if (!f) return;

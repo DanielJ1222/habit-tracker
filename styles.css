@@ -320,3 +320,13 @@ h2 { font-size: 20px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
   z-index: 50; background: var(--text); color: var(--card); padding: 10px 16px; border-radius: 999px;
   font-size: 14px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,0.2); max-width: calc(100% - 32px); text-align: center;
 }
+
+/* ---------- Goal picker ---------- */
+.goal-pick { padding: 16px; text-align: center; }
+.gp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 14px; }
+.gp-btn { width: 48px; height: 48px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 26px; font-weight: 600; line-height: 1; flex: none; }
+.gp-btn:disabled { opacity: 0.35; }
+.gp-main { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+.gp-sub { font-size: 13px; color: var(--text-2); margin-top: 2px; }
+.gp-chips { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.chip-btn.on { background: var(--accent); color: #fff; }
